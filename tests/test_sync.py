@@ -50,6 +50,23 @@ def test_config_parses_school_from_full_url():
     assert cfg.untis_school == "my-school"
 
 
+def test_config_new_ui_url_uses_subdomain_as_school():
+    env = dict(BASE_ENV, UNTIS_SERVER="https://myschool.webuntis.com/timetable/my-student")
+    del env["UNTIS_SCHOOL"]
+    cfg = Config.from_env(env)
+    assert (cfg.untis_server, cfg.untis_school) == ("myschool.webuntis.com", "myschool")
+
+
+def test_config_explicit_school_wins_over_subdomain():
+    cfg = make_cfg(UNTIS_SERVER="myschool.webuntis.com", UNTIS_SCHOOL="other")
+    assert cfg.untis_school == "other"
+
+
+def test_config_repr_hides_secrets():
+    cfg = make_cfg(UNTIS_PASSWORD="hunter2")
+    assert "hunter2" not in repr(cfg) and "client_email" not in repr(cfg)
+
+
 def test_config_blank_optional_values_use_defaults():
     cfg = make_cfg(TIMEZONE="", DAYS_AHEAD="", MERGE_LESSONS="")
     assert cfg.timezone == "Europe/Berlin" and cfg.days_ahead == 28 and cfg.merge_lessons

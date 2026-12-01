@@ -40,9 +40,9 @@ def set_env_value(path: str | os.PathLike, key: str, value: str) -> None:
     else:
         lines.append(line)
     fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)  # it holds passwords and tokens; tighten an existing file before writing
     with os.fdopen(fd, "w") as fh:
         fh.write("\n".join(lines) + "\n")
-    os.chmod(p, 0o600)  # it holds passwords and tokens
 
 
 def main(argv: list[str] | None = None) -> int:

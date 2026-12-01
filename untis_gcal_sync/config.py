@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional
 from urllib.parse import parse_qs, urlsplit
@@ -114,11 +114,16 @@ def _split_server(server: str, school: Optional[str]) -> tuple[str, Optional[str
     if "://" not in server:
         server = "https://" + server
     parts = urlsplit(server)
+    host = parts.hostname or ""
     if not school:
-        # e.g. https://nessa.webuntis.com/WebUntis/?school=abc#/basic/login
+        # Old UI, e.g. https://nessa.webuntis.com/WebUntis/?school=abc#/basic/login
         query = parts.query or (parts.fragment.split("?", 1)[1] if "?" in parts.fragment else "")
         school = (parse_qs(query).get("school") or [None])[0]
-    return parts.netloc, school
+    if not school and host.endswith(".webuntis.com"):
+        # New UI, e.g. https://myschool.webuntis.com/timetable/my-student: schools with their own
+        # subdomain usually use it as their login name. A wrong guess fails at login with a hint.
+        school = host.split(".", 1)[0]
+    return host + (f":{parts.port}" if parts.port else ""), school
 
 
 @dataclass(frozen=True)
@@ -126,9 +131,9 @@ class Config:
     untis_server: str
     untis_school: str
     untis_username: str
-    untis_password: str
+    untis_password: str = field(repr=False)  # keep secrets out of logs and tracebacks
     calendar_id: str
-    google_credentials: dict
+    google_credentials: dict = field(repr=False)
     timezone: str = "Europe/Berlin"
     days_past: int = 7
     days_ahead: int = 28

@@ -5,6 +5,14 @@ services:
     restart: unless-stopped
     # All settings, including the Google login, come from .env (see .env.example).
     env_file: .env
+    # Hardening: the tool only makes outgoing HTTPS calls and never writes to disk.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging:
       driver: json-file
       options:

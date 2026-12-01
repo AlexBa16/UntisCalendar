@@ -30,6 +30,8 @@ Log in to WebUntis in a browser and look at the URL, for example
 - `UNTIS_SERVER` is the host, here `nessa.webuntis.com`. You can also paste the whole URL.
 - `UNTIS_SCHOOL` is the value after `school=`, here `gym-musterstadt`.
 
+With the new WebUntis interface the URL looks like `https://myschool.webuntis.com/timetable/my-student` and has no `school=`. Set `UNTIS_SERVER` to the host (`myschool.webuntis.com`). If `UNTIS_SCHOOL` is empty, the subdomain (`myschool`) is used as the school name, which is right for most schools with their own subdomain. If login then fails with "school not found", search for your school at <https://webuntis.com> and use the `school=` value from the login page it opens.
+
 Use your normal WebUntis username and password. If your school only offers "Login with Microsoft/Office 365", set a WebUntis password under *Profile* if your school allows it. Accounts that require two-factor authentication are not supported.
 
 ### 2. Create a Google OAuth client

@@ -86,6 +86,13 @@ def test_untis_bad_credentials_message():
         client.login()
 
 
+def test_untis_unknown_school_message():
+    client = UntisClient("myschool.webuntis.com", "wrong", "u", "p")
+    client.http = StubHttp([Resp(200, {"error": {"code": -8500, "message": "invalid schoolname"}})])
+    with pytest.raises(UntisError, match="school 'wrong' not found on myschool.webuntis.com"):
+        client.login()
+
+
 def test_gcal_permission_error_for_personal_login_does_not_mention_sharing():
     cal = make_calendar([Resp(403, {"error": {"errors": [{"reason": "forbidden"}]}})])
     cal.service_account_email = None

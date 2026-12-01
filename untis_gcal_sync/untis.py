@@ -70,6 +70,10 @@ class UntisClient:
                 "user": self.username, "password": self.password, "client": self.client_name,
             })
         except UntisError as exc:
+            if exc.code == -8500:
+                raise UntisError(exc.code, f"school {self.school!r} not found on {self.url.split('/')[2]} (set "
+                                 "UNTIS_SCHOOL to your school's login name, the 'school=' value in its old "
+                                 "WebUntis login URL)") from None
             if exc.code == -8504:
                 raise UntisError(exc.code, "bad username or password (check UNTIS_USERNAME / "
                                  "UNTIS_PASSWORD; school SSO-only accounts are not supported)") from None

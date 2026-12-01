@@ -25,7 +25,7 @@ The tool creates, updates and deletes events **only in the calendar you configur
 
 - **Credentials** (your WebUntis password and Google login token) are stored only where you put them: in the `.env` file on your own computer or server. They are never part of the source code or the Docker image.
 - **Timetable data** is held in memory while the tool runs and is then discarded. The only permanent copy is the calendar events in your Google account.
-- **Logs**: each run prints a summary with event times and subject names. They stay on your machine (for Docker: the container logs, limited to 3 MB). Teacher names and notes are not logged.
+- **Logs**: each run prints a summary with event times and titles. The title is usually the subject; for entries without a subject (events, exams etc.) it is the WebUntis note text. Logs stay on your machine (for Docker: the container logs, limited to 3 MB). Teacher names, rooms and passwords are not logged.
 
 ## Third parties
 
