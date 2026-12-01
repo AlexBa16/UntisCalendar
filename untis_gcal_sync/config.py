@@ -139,6 +139,9 @@ class Config:
     days_ahead: int = 28
     merge_lessons: bool = True
     merge_max_gap_minutes: int = 10
+    combine_parallel: bool = True
+    one_event_per_day: bool = False
+    day_event_title: str = "School"
     cancelled_mode: str = "mark"  # "mark" or "delete"
     subject_style: str = "long"  # "long" or "short"
     reminder_minutes: Optional[int] = None
@@ -176,6 +179,9 @@ class Config:
             days_ahead=_int(env, "DAYS_AHEAD", 28),
             merge_lessons=_bool(env, "MERGE_LESSONS", True),
             merge_max_gap_minutes=_int(env, "MERGE_MAX_GAP_MINUTES", 10),
+            combine_parallel=_bool(env, "COMBINE_PARALLEL_LESSONS", True),
+            one_event_per_day=_bool(env, "ONE_EVENT_PER_DAY", False),
+            day_event_title=_get(env, "DAY_EVENT_TITLE", "School"),
             cancelled_mode=_choice(env, "CANCELLED_LESSONS", "mark", ("mark", "delete")),
             subject_style=_choice(env, "SUBJECT_STYLE", "long", ("long", "short")),
             reminder_minutes=_int(env, "REMINDER_MINUTES", None),

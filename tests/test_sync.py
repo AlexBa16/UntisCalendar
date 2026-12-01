@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from untis_gcal_sync.config import Config, ConfigError
-from untis_gcal_sync.events import merge_lessons, parse_period, to_event
+from untis_gcal_sync.events import combine_parallel, merge_lessons, parse_period, to_event
 from untis_gcal_sync.sync import build_events, plan_sync, run
 
 TZ = ZoneInfo("Europe/Berlin")
@@ -298,3 +298,71 @@ def test_run_clips_range_to_school_years():
     untis = FakeUntis([], years=[(date(2025, 9, 1), date(2026, 7, 31)), (date(2026, 9, 7), date(2027, 7, 30))])
     run(make_cfg(), untis_factory=lambda: untis, calendar_factory=FakeCalendar, today=date(2026, 9, 1))
     assert [(s, e) for _, _, s, e in untis.calls] == [(date(2026, 9, 7), date(2026, 9, 29))]
+
+
+# --- parallel lessons -------------------------------------------------------
+
+def test_combine_parallel_lessons_with_different_teacher_or_room():
+    lessons = [parse_period(p, TZ) for p in [
+        period(1, 20261201, 755, 840, teacher="Müller", room="R101"),
+        period(2, 20261201, 755, 840, teacher="Schmidt", room="R102"),
+        period(3, 20261201, 755, 840, teacher="Weber", room="R101"),
+        period(4, 20261201, 755, 840, subject="D", subject_long="Deutsch"),  # other subject -> separate
+        period(5, 20261201, 845, 930, teacher="Schmidt"),                    # other time -> separate
+    ]]
+    combined = combine_parallel(lessons)
+    assert [l.key for l in combined] == ["1-2-3", "4", "5"]
+    assert combined[0].teachers == ("Müller", "Schmidt", "Weber")
+    assert combined[0].rooms == ("R101", "R102")
+
+
+def test_combine_parallel_keeps_cancelled_group_separate():
+    lessons = [parse_period(p, TZ) for p in [
+        period(1, 20261201, 755, 840, teacher="Müller"),
+        period(2, 20261201, 755, 840, teacher="Schmidt", code="cancelled"),
+    ]]
+    assert len(combine_parallel(lessons)) == 2
+
+
+def test_build_events_combines_parallel_then_merges_double_periods():
+    periods = [
+        period(1, 20261201, 755, 840, teacher="Weber", room="R102"),
+        period(2, 20261201, 755, 840, teacher="Müller", room="R101"),
+        period(3, 20261201, 845, 930, teacher="Müller", room="R101"),
+        period(4, 20261201, 845, 930, teacher="Weber", room="R102"),
+    ]
+    events = build_events(make_cfg(), periods)
+    assert list(events) == ["1-2-3-4"]
+    event = events["1-2-3-4"]
+    assert event["location"] == "R101, R102"
+    assert "Teacher: Müller, Weber" in event["description"]
+    assert len(build_events(make_cfg(COMBINE_PARALLEL_LESSONS="false"), periods)) == 2
+
+
+# --- one event per day ------------------------------------------------------
+
+def test_one_event_per_day_spans_first_to_last_held_lesson():
+    periods = [
+        period(1, 20261201, 755, 840, code="cancelled"),                       # cancelled first lesson
+        period(2, 20261201, 845, 930, subject="D", subject_long="Deutsch"),
+        period(3, 20261201, 1330, 1415, subject="E", subject_long="Englisch"),
+        period(4, 20261202, 950, 1035),
+        period(5, 20261203, 755, 840, code="cancelled"),                       # whole day cancelled
+    ]
+    events = build_events(make_cfg(ONE_EVENT_PER_DAY="true"), periods)
+    assert list(events) == ["day-20261201", "day-20261202"]
+    day = events["day-20261201"]
+    assert day["summary"] == "School"
+    assert day["start"]["dateTime"].startswith("2026-12-01T08:45")
+    assert day["end"]["dateTime"].startswith("2026-12-01T14:15")
+    assert "❌ Mathematik" in day["description"] and "Englisch (R101)" in day["description"]
+    assert day["extendedProperties"]["private"]["untisKey"] == "day-20261201"
+
+
+def test_one_event_per_day_custom_title_and_stable_key():
+    cfg = make_cfg(ONE_EVENT_PER_DAY="true", DAY_EVENT_TITLE="Schule")
+    old = build_events(cfg, [period(1, 20261201, 755, 840)])
+    new = build_events(cfg, [period(1, 20261201, 755, 840), period(2, 20261201, 845, 930, subject="D")])
+    assert old["day-20261201"]["summary"] == "Schule"
+    plan = plan_sync(new, [dict(body, id="ev1") for body in old.values()])
+    assert len(plan.update) == 1 and not plan.create and not plan.delete

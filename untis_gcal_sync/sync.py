@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from .config import Config
-from .events import merge_lessons, parse_period, to_event
+from .events import combine_parallel, merge_lessons, parse_period, summarize_days, to_event
 from .untis import ELEMENT_CLASS, ELEMENT_STUDENT, ELEMENT_TEACHER, UntisClient, UntisError
 
 log = logging.getLogger(__name__)
@@ -86,7 +86,12 @@ def build_events(cfg: Config, periods: list[dict]) -> dict[str, dict]:
     lessons = [parse_period(p, tz, cfg.subject_style) for p in periods]
     if cfg.cancelled_mode == "delete":
         lessons = [l for l in lessons if l.status != "cancelled"]
+    if cfg.combine_parallel:
+        lessons = combine_parallel(lessons)
     lessons = merge_lessons(lessons, cfg.merge_max_gap_minutes if cfg.merge_lessons else None)
+    if cfg.one_event_per_day:
+        return {key: to_event(block, cfg.timezone, cfg.reminder_minutes, key=key)
+                for key, block in summarize_days(lessons, cfg.day_event_title)}
     return {l.key: to_event(l, cfg.timezone, cfg.reminder_minutes) for l in lessons}
 
 

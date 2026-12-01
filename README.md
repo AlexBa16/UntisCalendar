@@ -5,6 +5,7 @@ It runs in a small Docker container on your own machine or server and syncs ever
 
 - **Lessons** appear as events: the subject is the title, the room is the location, and teacher, class and notes go in the description.
 - **Double periods** are joined into one event.
+- **Parallel lessons** with the same subject at the same time (e.g. a course split across teachers or rooms) become one event that lists all teachers and rooms.
 - **Cancelled lessons** turn red with a ❌ prefix and show as "free" (or set them to be removed instead).
 - **Substitutions and room changes** turn yellow with a 🔄 prefix, and the description says what changed (`Room: R202 → R101`).
 - **Changes in WebUntis** update or delete the matching events, and unchanged events are left alone.
@@ -13,8 +14,8 @@ It runs in a small Docker container on your own machine or server and syncs ever
 ## How it works
 
 ```
-WebUntis JSON-RPC API ──► lessons ──► merge double periods ──► desired events
-                                                                    │ diff by lesson id + content hash
+WebUntis JSON-RPC API ──► lessons ──► combine parallel lessons ──► merge double periods ──► desired events
+                                                                                            │ diff by lesson id + content hash
 Google Calendar (events tagged untisSync=1) ◄── create / update / delete
 ```
 
@@ -107,6 +108,9 @@ Add a cron entry (`crontab -e`):
 | `DAYS_AHEAD` | `28` | Days ahead to sync |
 | `MERGE_LESSONS` | `true` | Join double periods into one event |
 | `MERGE_MAX_GAP_MINUTES` | `10` | Longest break that still counts as one double period |
+| `COMBINE_PARALLEL_LESSONS` | `true` | Show same-subject lessons at the same time (different teacher or room) as one event |
+| `ONE_EVENT_PER_DAY` | `false` | One event per school day, from the first to the last lesson that takes place; the lessons are listed in its description |
+| `DAY_EVENT_TITLE` | `School` | Title of that daily event |
 | `CANCELLED_LESSONS` | `mark` | `mark` keeps them (red, ❌, shown as free). `delete` removes them |
 | `SUBJECT_STYLE` | `long` | `long` gives "Mathematik", `short` gives "M" |
 | `REMINDER_MINUTES` | none | Popup reminder before every lesson |

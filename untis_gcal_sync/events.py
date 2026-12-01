@@ -101,6 +101,32 @@ def parse_period(period: dict, tz: tzinfo, subject_style: str = "long") -> Lesso
     )
 
 
+def combine_parallel(lessons: Iterable[Lesson]) -> list[Lesson]:
+    """Fold lessons with the same subject, time and status into one event that
+    lists every teacher, room and class (e.g. a course split into groups).
+    Lessons with a different status stay separate so a cancellation isn't hidden."""
+    groups: dict[tuple, list[Lesson]] = {}
+    for lesson in sorted(lessons, key=lambda l: (l.start, l.end, l.key)):
+        groups.setdefault((lesson.subject, lesson.start, lesson.end, lesson.status), []).append(lesson)
+
+    result = []
+    for group in groups.values():
+        first = group[0]
+        if len(group) > 1:
+            # Sorted so consecutive combined periods still match as a double period.
+            first = replace(
+                first,
+                ids=tuple(i for l in group for i in l.ids),
+                teachers=tuple(sorted(_uniq(t for l in group for t in l.teachers))),
+                rooms=tuple(sorted(_uniq(r for l in group for r in l.rooms))),
+                classes=tuple(sorted(_uniq(c for l in group for c in l.classes))),
+                notes=_uniq(n for l in group for n in l.notes),
+                changes=_uniq(c for l in group for c in l.changes),
+            )
+        result.append(first)
+    return result
+
+
 def merge_lessons(lessons: Iterable[Lesson], max_gap_minutes: Optional[int]) -> list[Lesson]:
     """Fold identical overlapping lessons together, and - if max_gap_minutes is
     not None - join consecutive identical lessons (double periods) separated by
@@ -127,7 +153,41 @@ def merge_lessons(lessons: Iterable[Lesson], max_gap_minutes: Optional[int]) -> 
     return result
 
 
-def to_event(lesson: Lesson, timezone: str, reminder_minutes: Optional[int] = None) -> dict:
+def _lesson_line(lesson: Lesson) -> str:
+    line = f"{lesson.start:%H:%M}–{lesson.end:%H:%M}  {STATUS_PREFIX.get(lesson.status, '')}{lesson.subject}"
+    if lesson.rooms:
+        line += f" ({', '.join(lesson.rooms)})"
+    return line
+
+
+def summarize_days(lessons: Iterable[Lesson], title: str) -> list[tuple[str, Lesson]]:
+    """One block per day, from the first to the last lesson that takes place.
+    The individual lessons (cancelled ones marked) are listed in the description.
+    Days on which every lesson is cancelled get no block. Returns (key, lesson)
+    pairs; the key depends only on the date, so a changed start or end time
+    updates the existing event instead of replacing it."""
+    by_day: dict = {}
+    for lesson in sorted(lessons, key=lambda l: (l.start, l.end, l.key)):
+        by_day.setdefault(lesson.start.date(), []).append(lesson)
+
+    result = []
+    for day, group in by_day.items():
+        held = [l for l in group if l.status != "cancelled"]
+        if not held:
+            continue
+        block = Lesson(
+            ids=tuple(i for l in group for i in l.ids),
+            start=min(l.start for l in held),
+            end=max(l.end for l in held),
+            subject=title,
+            notes=tuple(_lesson_line(l) for l in group),
+        )
+        result.append((f"day-{day:%Y%m%d}", block))
+    return result
+
+
+def to_event(lesson: Lesson, timezone: str, reminder_minutes: Optional[int] = None,
+             key: Optional[str] = None) -> dict:
     lines = []
     if lesson.status in STATUS_LABEL:
         lines.append(f"Status: {STATUS_LABEL[lesson.status]}")
@@ -157,5 +217,5 @@ def to_event(lesson: Lesson, timezone: str, reminder_minutes: Optional[int] = No
     digest = hashlib.sha256(
         (FORMAT_VERSION + json.dumps(body, sort_keys=True, ensure_ascii=False)).encode("utf-8")
     ).hexdigest()[:20]
-    body["extendedProperties"] = {"private": {MARKER: "1", "untisKey": lesson.key, "untisHash": digest}}
+    body["extendedProperties"] = {"private": {MARKER: "1", "untisKey": key or lesson.key,"untisHash": digest}}
     return body
