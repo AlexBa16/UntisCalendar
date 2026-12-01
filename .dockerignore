@@ -1,0 +1,9 @@
+# Keep secrets and local clutter out of the image.
+.env
+*.json
+.git
+.github
+.venv
+__pycache__
+.pytest_cache
+tests

@@ -1,0 +1,12 @@
+services:
+  untis-gcal-sync:
+    build: .
+    image: untis-gcal-sync
+    restart: unless-stopped
+    # All settings, including the Google login, come from .env (see .env.example).
+    env_file: .env
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "3"
