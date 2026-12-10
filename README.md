@@ -89,7 +89,9 @@ The container syncs right away, then every 30 minutes (`SYNC_INTERVAL_MINUTES`).
 - **After changing `.env`**, run `docker compose up -d` again. `docker compose restart` does not reload `.env`.
 - **To update** after pulling new code, run `docker compose up -d --build`.
 - **To stop**, run `docker compose down`.
-- `.env` is only passed to the container at runtime. `.dockerignore` keeps it and other secrets out of the image.
+- `docker-compose.yml` lists every setting on its own under `environment:` and fills it from `.env` (or from the shell / your Docker UI). Settings you leave out use their defaults; a missing required one stops `docker compose` with a message. A new setting has to be added there as well, not only in `.env`.
+- If a value contains `$` (e.g. your password), put it in single quotes in `.env`: `UNTIS_PASSWORD='pa$$word'`.
+- The values are only passed to the container at runtime. `.dockerignore` keeps `.env` and other secrets out of the image.
 
 ### Alternative: cron without Docker
 

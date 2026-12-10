@@ -3,8 +3,32 @@ services:
     build: .
     image: untis-gcal-sync
     restart: unless-stopped
-    # All settings, including the Google login, come from .env (see .env.example).
-    env_file: .env
+    # Each setting is passed on its own. Compose fills the ${...} values from .env next to this
+    # file (or from the shell / your Docker UI); see .env.example for what each one means.
+    environment:
+      # WebUntis (required)
+      UNTIS_SERVER: ${UNTIS_SERVER:?set UNTIS_SERVER in .env}
+      UNTIS_SCHOOL: ${UNTIS_SCHOOL:-}
+      UNTIS_USERNAME: ${UNTIS_USERNAME:?set UNTIS_USERNAME in .env}
+      UNTIS_PASSWORD: ${UNTIS_PASSWORD:?set UNTIS_PASSWORD in .env}
+      # Google Calendar (required)
+      GOOGLE_CALENDAR_ID: ${GOOGLE_CALENDAR_ID:?set GOOGLE_CALENDAR_ID in .env}
+      GOOGLE_CREDENTIALS_JSON: ${GOOGLE_CREDENTIALS_JSON:?run python -m untis_gcal_sync.login first}
+      # Optional
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-30}
+      TIMEZONE: ${TIMEZONE:-Europe/Berlin}
+      DAYS_PAST: ${DAYS_PAST:-7}
+      DAYS_AHEAD: ${DAYS_AHEAD:-28}
+      MERGE_LESSONS: ${MERGE_LESSONS:-true}
+      MERGE_MAX_GAP_MINUTES: ${MERGE_MAX_GAP_MINUTES:-10}
+      COMBINE_PARALLEL_LESSONS: ${COMBINE_PARALLEL_LESSONS:-true}
+      ONE_EVENT_PER_DAY: ${ONE_EVENT_PER_DAY:-false}
+      DAY_EVENT_TITLE: ${DAY_EVENT_TITLE:-School}
+      CANCELLED_LESSONS: ${CANCELLED_LESSONS:-mark}
+      SUBJECT_STYLE: ${SUBJECT_STYLE:-long}
+      REMINDER_MINUTES: ${REMINDER_MINUTES:-}
+      UNTIS_ELEMENT_TYPE: ${UNTIS_ELEMENT_TYPE:-}
+      UNTIS_ELEMENT_ID: ${UNTIS_ELEMENT_ID:-}
     # Hardening: the tool only makes outgoing HTTPS calls and never writes to disk.
     read_only: true
     tmpfs:
